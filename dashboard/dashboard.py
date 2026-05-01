@@ -72,7 +72,7 @@ with tab1:
         labels={'late_rate': 'Late Rate (%)', 'month': 'Month'}
     )
     fig.update_traces(line=dict(color='#0f766e', width=3), marker=dict(size=8))
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, use_container_width=True, key="monthly_trend_chart")
 
 with tab2:
     col1, col2 = st.columns(2)
@@ -86,7 +86,7 @@ with tab2:
             .sort_values('avg_review', ascending=False)
         )
         
-        fig = px.bar(
+        fig1 = px.bar(
             review_by_status,
             x='delivery_status',
             y='avg_review',
@@ -96,22 +96,29 @@ with tab2:
             labels={'avg_review': 'Avg Score', 'delivery_status': 'Status'},
             text='avg_review'
         )
-        fig.update_traces(textposition='outside', texttemplate='%{text:.2f}')
-        st.plotly_chart(fig, use_container_width=True)
+        fig1.update_traces(textposition='outside', texttemplate='%{text:.2f}')
+        st.plotly_chart(fig1, use_container_width=True, key="avg_review_bar_chart")
     
     with col2:
-        st.subheader("Review Score Distribution")
-        review_dist = filtered['review_score'].value_counts().sort_index()
+        st.subheader("Review Score Distribution (%)")
         
-        fig = px.bar(
-            x=review_dist.index,
-            y=review_dist.values,
+        # Ekstraksi distribusi menjadi persentase agar perbandingannya setara
+        dist_df = pd.crosstab(filtered['review_score'], filtered['delivery_status'], normalize='columns') * 100
+        dist_df = dist_df.reset_index().melt(id_vars='review_score', var_name='delivery_status', value_name='percentage')
+        
+        fig2 = px.bar(
+            dist_df,
+            x='review_score',
+            y='percentage',
+            color='delivery_status',
+            barmode='group',
+            color_discrete_map={'On Time / Early': '#16a34a', 'Late': '#dc2626'},
             title=None,
-            labels={'x': 'Review Score', 'y': 'Count'},
-            color=review_dist.index,
-            color_continuous_scale='RdYlGn'
+            labels={'review_score': 'Review Score', 'percentage': 'Percentage (%)', 'delivery_status': 'Status'}
         )
-        st.plotly_chart(fig, use_container_width=True)
+        fig2.update_traces(texttemplate='%{y:.1f}%', textposition='outside')
+        fig2.update_yaxes(range=[0, 100])
+        st.plotly_chart(fig2, use_container_width=True, key="review_dist_bar_chart")
 
 with tab3:
     st.subheader("Late Delivery Rate by State (Top 15)")
@@ -128,7 +135,7 @@ with tab3:
         .reset_index()
     )
     
-    fig = px.bar(
+    fig3 = px.bar(
         state_analysis,
         x='late_rate',
         y='customer_state',
@@ -139,13 +146,13 @@ with tab3:
         labels={'late_rate': 'Late Rate (%)', 'customer_state': 'State'},
         text='late_rate'
     )
-    fig.update_traces(textposition='outside', texttemplate='%{text:.1f}%')
-    st.plotly_chart(fig, use_container_width=True)
+    fig3.update_traces(textposition='outside', texttemplate='%{text:.1f}%')
+    st.plotly_chart(fig3, use_container_width=True, key="state_late_rate_chart")
 
 st.markdown("---")
 st.markdown("""
 ### 📌 Key Insights
-- **Late Delivery Impact**: Order yang terlambat memiliki average review score jauh lebih rendah (2.27 vs 4.29)
-- **Monthly Pattern**: Lonjakan keterlambatan terlihat di awal 2018, mencapai puncak di sekitar Maret 2018
-- **Geographic Disparity**: State di kawasan Selatan dan Timur menunjukkan late rate lebih tinggi
+- **Late Delivery Impact**: Order yang terlambat tidak hanya menurunkan skor rata-rata menjadi 2.27, tetapi menghancurkan profil pelanggan di mana lebih dari 50% pembeli langsung memberikan bintang 1.
+- **Monthly Pattern**: Lonjakan keterlambatan paling kritis terlihat di awal 2018, mencapai puncaknya di sekitar Maret 2018.
+- **Geographic Disparity**: Distribusi di beberapa state (terutama wilayah yang memiliki order count di atas rata-rata) mencatatkan tingkat keterlambatan yang signifikan.
 """)
